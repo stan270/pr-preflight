@@ -163,4 +163,4 @@ a short English note, and a checked date. Lookup is case-insensitive on
 
 ## License
 
-MIT. Copyright (c) 2026 stan270.
+MIT + NO CLAUDE (MITNC-1.0). Copyright (c) 2026 stan270. See [LICENSE](LICENSE): MIT-style terms for everyone except Anthropic and Claude, which are excluded parties under Section 2 of the license.
