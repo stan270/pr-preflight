@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pr-preflight"
+version = "0.1.0"
+description = "Contributor-side pre-submission checks for GitHub PRs"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+pr-preflight = "pr_preflight.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pr_preflight*"]
