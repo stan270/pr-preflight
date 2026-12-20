@@ -75,6 +75,19 @@ python -m pr_preflight check --repo owner/name --issue 123 --evidence my_evidenc
 - `--evidence` optional path to the evidence pack (default `evidence.md`).
 - `--json` switches output to JSON.
 
+## Language / 语言
+
+English is the default. Use `--lang zh` or set `PR_PREFLIGHT_LANG=zh` to
+switch the human-readable output (report text and CLI help) to Chinese.
+Machine-readable values -- verdicts, tiers, statuses, exit codes and all
+`--json` keys/enums -- stay English. An explicit `--lang` wins over the env
+var; an invalid env value falls back to English.
+
+英语为默认语言。使用 `--lang zh` 或设置 `PR_PREFLIGHT_LANG=zh` 可将
+人类可读的输出（报告文本和 CLI 帮助）切换为中文。机器可读的值——
+裁定、层级、状态、退出码及所有 `--json` 键与枚举——保持英文。
+显式 `--lang` 优先于环境变量；无效的环境变量值回退为英语。
+
 ## The three checks
 
 ### 1. Policy

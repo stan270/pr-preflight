@@ -3,6 +3,10 @@
 Verdict priority: STOP > UNCLEAR > FIX-FIRST > GO.
 
 Exit codes: GO=0, FIX-FIRST=2, STOP=3, UNCLEAR=4.
+
+The aggregated result dict holds English master strings (machine interface,
+--json).  Plain-text rendering localizes human-facing labels and reason
+strings through :mod:`pr_preflight.i18n`; JSON output is always English.
 """
 
 from __future__ import annotations
@@ -10,6 +14,8 @@ from __future__ import annotations
 import json
 import sys
 from typing import Any
+
+from .i18n import DEFAULT_LANG, t, translate_text
 
 EXIT_CODES = {
     "GO": 0,
@@ -85,53 +91,60 @@ def aggregate(policy_result: dict, duplicates_result: dict, evidence_result: dic
     }
 
 
-def render_text(result: dict[str, Any], repo: str, issue_number: int) -> str:
-    """Render a human-readable text report."""
+def render_text(result: dict[str, Any], repo: str, issue_number: int,
+                lang: str = DEFAULT_LANG) -> str:
+    """Render a human-readable (localized) text report."""
     lines: list[str] = []
     lines.append("=" * 60)
-    lines.append(f"pr-preflight report for {repo}#{issue_number}")
+    lines.append(t(lang, "report.title", repo=repo, issue=issue_number))
     lines.append("=" * 60)
-    lines.append(f"Verdict: {result['verdict']}  (exit code {result['exit_code']})")
+    lines.append(t(lang, "report.verdict",
+                   verdict=result["verdict"], exit_code=result["exit_code"]))
     lines.append("")
 
     checks = result.get("checks", {})
     for section in ("policy", "duplicates", "evidence"):
         check = checks.get(section, {})
         status = check.get("status", "?")
-        lines.append(f"--- {section.title()} ---")
-        lines.append(f"status: {status}")
+        lines.append(t(lang, f"report.section_{section}"))
+        lines.append(t(lang, "report.status", status=status))
         if section == "policy":
             tier = check.get("tier", "")
             source = check.get("source", "")
             if tier:
-                lines.append(f"tier: {tier}")
+                lines.append(t(lang, "report.tier", tier=tier))
             if source:
-                lines.append(f"source: {source}")
+                lines.append(t(lang, "report.source", source=source))
             for r in check.get("reasons", []):
-                lines.append(f"  - {r}")
+                lines.append(t(lang, "report.bullet",
+                               text=translate_text(lang, r)))
         elif section == "duplicates":
             for r in check.get("reasons", []):
-                lines.append(f"  - {r}")
+                lines.append(t(lang, "report.bullet",
+                               text=translate_text(lang, r)))
             for w in check.get("warnings", []):
-                lines.append(f"  warning: {w}")
+                lines.append(t(lang, "report.warning_line",
+                               warning=translate_text(lang, w)))
             for link in check.get("stop_links", []):
-                lines.append(f"  stop link: {link}")
+                lines.append(t(lang, "report.stop_link", link=link))
         elif section == "evidence":
             for m in check.get("missing", []):
-                lines.append(f"  missing: {m}")
-            lines.append(f"path: {check.get('path', 'evidence.md')}")
+                lines.append(t(lang, "report.missing", missing=translate_text(lang, m)))
+            lines.append(t(lang, "report.path",
+                           path=check.get("path", "evidence.md")))
         lines.append("")
 
     if result.get("warnings"):
-        lines.append("Warnings:")
+        lines.append(t(lang, "report.warnings_header"))
         for w in result["warnings"]:
-            lines.append(f"  - {w}")
+            lines.append(t(lang, "report.bullet",
+                           text=translate_text(lang, w)))
         lines.append("")
 
     if result.get("reasons"):
-        lines.append("Reasons:")
+        lines.append(t(lang, "report.reasons_header"))
         for r in result["reasons"]:
-            lines.append(f"  - {r}")
+            lines.append(t(lang, "report.bullet", text=translate_text(lang, r)))
 
     lines.append("")
     return "\n".join(lines)
@@ -151,12 +164,13 @@ def render_json(result: dict[str, Any], repo: str, issue_number: int) -> str:
     return json.dumps(payload, indent=2)
 
 
-def print_report(result: dict[str, Any], repo: str, issue_number: int, json_mode: bool = False) -> int:
+def print_report(result: dict[str, Any], repo: str, issue_number: int,
+                 json_mode: bool = False, lang: str = DEFAULT_LANG) -> int:
     """Print the report and return the exit code."""
     if json_mode:
         print(render_json(result, repo, issue_number))
     else:
-        print(render_text(result, repo, issue_number))
+        print(render_text(result, repo, issue_number, lang=lang))
     return result["exit_code"]
 
 

@@ -21,8 +21,6 @@ def _args(repo, issue, evidence_path, keywords=None, json_mode=False):
     if json_mode:
         argv += ["--json"]
     return build_parser().parse_args(argv)
-
-
 class _Capture:
     def __init__(self):
         self.buf = io.StringIO()
@@ -53,10 +51,10 @@ def _write_evidence(path, sections):
 
 
 class TestCLIEndToEnd(unittest.TestCase):
-    def _run(self, repo, issue, client, evidence_path, json_mode=False):
+    def _run(self, repo, issue, client, evidence_path, json_mode=False, lang=None):
         args = _args(repo, issue, evidence_path, json_mode=json_mode)
         with _Capture() as cap:
-            code = run_check(args, client=client)
+            code = run_check(args, client=client, lang=lang)
         return code, cap.text
 
     def test_banned_registry_stop_exit3(self):
@@ -191,6 +189,137 @@ class TestCLIEndToEnd(unittest.TestCase):
             self.assertIn("policy", payload["checks"])
         finally:
             os.unlink(ev_path)
+
+    # ------------------------------------------------------------------ #
+    # Chinese (zh) localization tests
+    # ------------------------------------------------------------------ #
+    def test_zh_banned_chinese_reason_exit_matches_en(self):
+        client_en = FakeGitHubClient()
+        client_en.search_items = []
+        client_en.issue_comments = []
+        code_en, _ = self._run("alacritty/alacritty", 5, client_en,
+                               "/tmp/ev_zh_banned_en.md")
+
+        client_zh = FakeGitHubClient()
+        client_zh.search_items = []
+        client_zh.issue_comments = []
+        code_zh, text_zh = self._run("alacritty/alacritty", 5, client_zh,
+                                     "/tmp/ev_zh_banned_zh.md", lang="zh")
+
+        self.assertEqual(code_zh, code_en)
+        self.assertEqual(code_zh, 3)
+        self.assertIn("STOP", text_zh)
+        # Plain-text report must contain Chinese reason text.
+        self.assertIn("不允许 AI/代理投稿", text_zh)
+
+    def test_zh_human_review_chinese_reason_exit_matches_en(self):
+        client_en = FakeGitHubClient()
+        client_en.search_items = []
+        client_en.issue_comments = []
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
+            ev_en = fh.name
+        try:
+            _write_evidence(ev_en, {
+                "Reproduction (before)": "steps.",
+                "Fix summary": "summary.",
+                "Baseline tests": "baseline.",
+                "Patched tests": "patched.",
+            })
+            code_en, _ = self._run("sharkdp/fd", 3, client_en, ev_en)
+        finally:
+            os.unlink(ev_en)
+
+        client_zh = FakeGitHubClient()
+        client_zh.search_items = []
+        client_zh.issue_comments = []
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
+            ev_zh = fh.name
+        try:
+            _write_evidence(ev_zh, {
+                "Reproduction (before)": "steps.",
+                "Fix summary": "summary.",
+                "Baseline tests": "baseline.",
+                "Patched tests": "patched.",
+            })
+            code_zh, text_zh = self._run("sharkdp/fd", 3, client_zh, ev_zh,
+                                         lang="zh")
+            self.assertEqual(code_zh, code_en)
+            self.assertEqual(code_zh, 2)
+            self.assertIn("FIX-FIRST", text_zh)
+            self.assertIn("人工审核", text_zh)
+        finally:
+            os.unlink(ev_zh)
+
+    def test_zh_unknown_chinese_reason_exit_matches_en(self):
+        client_en = FakeGitHubClient()
+        client_en.files = {}
+        client_en.search_items = []
+        client_en.issue_comments = []
+        code_en, _ = self._run("unknown-org/unknown-repo", 1, client_en,
+                               "/tmp/ev_zh_unk_en.md")
+
+        client_zh = FakeGitHubClient()
+        client_zh.files = {}
+        client_zh.search_items = []
+        client_zh.issue_comments = []
+        code_zh, text_zh = self._run("unknown-org/unknown-repo", 1, client_zh,
+                                     "/tmp/ev_zh_unk_zh.md", lang="zh")
+
+        self.assertEqual(code_zh, code_en)
+        self.assertEqual(code_zh, 4)
+        self.assertIn("UNCLEAR", text_zh)
+        self.assertIn("未找到 AI 政策文件", text_zh)
+
+    def test_zh_evidence_missing_chinese_exit_matches_en(self):
+        client_en = FakeGitHubClient()
+        client_en.search_items = []
+        client_en.issue_comments = []
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
+            ev_en = fh.name
+        try:
+            _write_evidence(ev_en, {
+                "Reproduction (before)": "steps.",
+                "Fix summary": None,
+                "Baseline tests": None,
+                "Patched tests": None,
+            })
+            code_en, _ = self._run("getsotto/sotto", 7, client_en, ev_en)
+        finally:
+            os.unlink(ev_en)
+
+        client_zh = FakeGitHubClient()
+        client_zh.search_items = []
+        client_zh.issue_comments = []
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
+            ev_zh = fh.name
+        try:
+            _write_evidence(ev_zh, {
+                "Reproduction (before)": "steps.",
+                "Fix summary": None,
+                "Baseline tests": None,
+                "Patched tests": None,
+            })
+            code_zh, text_zh = self._run("getsotto/sotto", 7, client_zh, ev_zh,
+                                         lang="zh")
+            self.assertEqual(code_zh, code_en)
+            self.assertEqual(code_zh, 2)
+            self.assertIn("FIX-FIRST", text_zh)
+            self.assertIn("缺失插槽", text_zh)
+            # Slot names are machine data and stay English even in zh text.
+            self.assertIn("Fix summary", text_zh)
+        finally:
+            os.unlink(ev_zh)
+
+    def test_lang_option_parsed(self):
+        parser = build_parser(lang="en")
+        args = parser.parse_args(["check", "--repo", "o/r", "--issue", "1",
+                                  "--lang", "zh"])
+        self.assertEqual(args.lang, "zh")
+
+    def test_lang_defaults_to_en(self):
+        parser = build_parser(lang="en")
+        args = parser.parse_args(["check", "--repo", "o/r", "--issue", "1"])
+        self.assertIsNone(args.lang)
 
 
 if __name__ == "__main__":
