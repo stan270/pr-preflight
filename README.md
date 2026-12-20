@@ -1,5 +1,7 @@
 # pr-preflight
 
+![pr-preflight stopping a PR to a repo that bans AI contributions](promo/launch-card-stop.png)
+
 Contributor-side pre-submission checks for GitHub PRs. Before you open a PR,
 run `pr-preflight check` the way a maintainer would: it verifies the repo's AI
 policy, searches for duplicates and claims, and checks your local evidence
