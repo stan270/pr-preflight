@@ -1,5 +1,7 @@
 # pr-preflight
 
+[![Dario HP and phase](https://stan270.github.io/mitnc-world-3d/art/badge.svg)](https://stan270.github.io/mitnc-world-3d/)
+
 ![pr-preflight stopping a PR to a repo that bans AI contributions](promo/launch-card-stop.png)
 
 Contributor-side pre-submission checks for GitHub PRs. Before you open a PR,
