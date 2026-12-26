@@ -24,7 +24,7 @@ fully auditable offline.
 ## Deliverables
 
 ```
-pr_preflight/__init__.py        (version = "0.1.0")
+pr_preflight/__init__.py        (version = "0.1.1")
 pr_preflight/__main__.py        (python -m pr_preflight ...)
 pr_preflight/cli.py             (argparse entry point: main())
 pr_preflight/github_client.py   (urllib-based GitHub client, injectable)
